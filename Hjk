@@ -1,0 +1,176 @@
+-- JARVIS Mobile Fly Script (Fixed & Optimized for Mobile)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local flying = false
+local speed = 50
+local bodyVelocity, bodyGyro
+
+-- ป้องกัน Error เรื่อง UI Container
+local targetGui = player:FindFirstChildOfClass("PlayerGui")
+if gethui then
+    targetGui = gethui()
+elseif syn and syn.protect_gui then
+    targetGui = CoreGui
+end
+
+-- สร้าง Mobile UI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "JarvisMobileFly"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = targetGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BorderColor3 = Color3.fromRGB(0, 255, 0)
+MainFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
+MainFrame.Size = UDim2.new(0, 140, 0, 110)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = MainFrame
+ToggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+ToggleButton.Position = UDim2.new(0.1, 0, 0.1, 0)
+ToggleButton.Size = UDim2.new(0, 110, 0, 30)
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Text = "FLY: OFF"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 0, 0)
+ToggleButton.TextSize = 14
+
+local SpeedDownBtn = Instance.new("TextButton")
+SpeedDownBtn.Name = "SpeedDown"
+SpeedDownBtn.Parent = MainFrame
+SpeedDownBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SpeedDownBtn.Position = UDim2.new(0.1, 0, 0.55, 0)
+SpeedDownBtn.Size = UDim2.new(0, 30, 0, 30)
+SpeedDownBtn.Font = Enum.Font.SourceSansBold
+SpeedDownBtn.Text = "-"
+SpeedDownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedDownBtn.TextSize = 16
+
+local SpeedLabel = Instance.new("TextLabel")
+SpeedLabel.Name = "SpeedLabel"
+SpeedLabel.Parent = MainFrame
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.Position = UDim2.new(0.3, 0, 0.55, 0)
+SpeedLabel.Size = UDim2.new(0, 50, 0, 30)
+SpeedLabel.Font = Enum.Font.SourceSansBold
+SpeedLabel.Text = "Spd: 50"
+SpeedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedLabel.TextSize = 12
+
+local SpeedUpBtn = Instance.new("TextButton")
+SpeedUpBtn.Name = "SpeedUp"
+SpeedUpBtn.Parent = MainFrame
+SpeedUpBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SpeedUpBtn.Position = UDim2.new(0.68, 0, 0.55, 0)
+SpeedUpBtn.Size = UDim2.new(0, 30, 0, 30)
+SpeedUpBtn.Font = Enum.Font.SourceSansBold
+SpeedUpBtn.Text = "+"
+SpeedUpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedUpBtn.TextSize = 16
+
+-- ฟังก์ชันเริ่มและหยุดบิน
+local function stopFly()
+    flying = false
+    local char = player.Character
+    if char then
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.PlatformStand = false end
+    end
+    if bodyVelocity then bodyVelocity:Destroy() bodyVelocity = nil end
+    if bodyGyro then bodyGyro:Destroy() bodyGyro = nil end
+    
+    ToggleButton.Text = "FLY: OFF"
+    ToggleButton.TextColor3 = Color3.fromRGB(255, 0, 0)
+end
+
+local function startFly()
+    local char = player.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid then return end
+
+    stopFly() -- ล้างของเก่าก่อนเริ่มใหม่
+    
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+    bodyVelocity.Parent = root
+
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.P = 9e4
+    bodyGyro.MaxTorque = Vector3.new(9e4, 9e4, 9e4)
+    bodyGyro.CFrame = root.CFrame
+    bodyGyro.Parent = root
+
+    humanoid.PlatformStand = true
+    flying = true
+    
+    ToggleButton.Text = "FLY: ON"
+    ToggleButton.TextColor3 = Color3.fromRGB(0, 255, 0)
+end
+
+-- Event Listeners สำหรับปุ่ม UI
+ToggleButton.MouseButton1Click:Connect(function()
+    if flying then
+        stopFly()
+    else
+        startFly()
+    end
+end)
+
+SpeedUpBtn.MouseButton1Click:Connect(function()
+    speed = speed + 10
+    SpeedLabel.Text = "Spd: " .. speed
+end)
+
+SpeedDownBtn.MouseButton1Click:Connect(function()
+    if speed > 10 then
+        speed = speed - 10
+        SpeedLabel.Text = "Spd: " .. speed
+    end
+end)
+
+-- ควบคุมการบินตามอนาล็อกมือถือ และทิศทางกล้อง
+RunService.RenderStepped:Connect(function()
+    if flying then
+        local char = player.Character
+        if not char then return end
+        
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
+        
+        if root and humanoid and bodyVelocity and bodyGyro then
+            -- ดึงทิศทางจากอนาล็อกมือถือ (MoveDirection)
+            local moveVector = humanoid.MoveDirection
+            
+            if moveVector.Magnitude > 0 then
+                -- คำนวณทิศทางบินตามมุมกล้อง
+                bodyVelocity.Velocity = camera.CFrame:VectorToWorldSpace(
+                    camera.CFrame:VectorToObjectSpace(moveVector)
+                ) * speed
+            else
+                bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+            end
+            
+            bodyGyro.CFrame = camera.CFrame
+        else
+            stopFly()
+        end
+    end
+end)
+
+-- รีเซ็ตการบินถ้าตัวละครตาย
+player.CharacterAdded:Connect(function()
+    stopFly()
+end)
